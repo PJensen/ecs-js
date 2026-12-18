@@ -2,23 +2,16 @@ import { assert, test } from './testlib.js';
 
 import { World, defineComponent } from '../core.js';
 
-test('large batches of deferred destroys flush across ticks in order', () => {
+test('large batches of deferred destroys flush in one tick', () => {
   const world = new World();
   const ids = Array.from({ length: 1002 }, () => world.create());
-  let ran = false;
 
   world.setScheduler((w) => {
-    if (ran) return;
-    ran = true;
     for (const id of ids) w.destroy(id);
   });
 
   world.tick(0);
-  assert.equal(world.alive.size, 2, 'first batch should process up to the command limit');
-  assert.equal(world.pendingOps().length, 2, 'leftover destroy commands should remain queued');
-
-  world.tick(0);
-  assert.equal(world.alive.size, 0, 'remaining commands should flush on the next tick');
+  assert.equal(world.alive.size, 0);
   assert.equal(world.pendingOps().length, 0);
 });
 

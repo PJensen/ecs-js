@@ -7,6 +7,7 @@ export interface WorldOptions {
   seed?: number;
   store?: StoreMode;
   strict?: boolean;
+  failFast?: boolean;
   debug?: boolean;
   onTick?: (duration: number, world: World) => void;
 }
@@ -153,6 +154,7 @@ export class World {
   seed: number;
   rand: () => number;
   strict: boolean;
+  failFast: boolean;
   time: number;
   step: number;
 

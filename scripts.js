@@ -125,6 +125,7 @@ function ScriptAttachSystem(world, _dt) {
             else world.add(id, ScriptMeta, { lastError: '', invoked: 0, version: world.step });
         } catch (e) {
             _handlersByEntity.delete(id);
+            if (world.failFast) throw e;
             _noteErr(world, id, e);
         }
     }
@@ -143,7 +144,10 @@ function ScriptTickSystem(world, dt) {
         const fn = h && h.onTick;
         if (typeof fn === 'function') {
             try { fn(world, id, dt, _ctx(world, id)); _bump(world, id); }
-            catch (e) { _noteErr(world, id, e); }
+            catch (e) {
+                if (world.failFast) throw e;
+                _noteErr(world, id, e);
+            }
         }
     }
 }

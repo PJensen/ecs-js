@@ -62,6 +62,13 @@ Each call to `world.tick(dt)` advances the simulation deterministically by one s
 During a tick, `world.add()` is immediately visible to later systems/phases, while `world.remove()` and `world.destroy()` still defer to the post-scheduler flush.
 For the rare helper that must synchronously strip a component or discard a temporary entity, use `world.removeImmediate()` / `world.destroyImmediate()` and document why; they bypass the safety rail.
 
+Use `new World({ failFast: true })` or `World.create({ failFast: true })` to
+propagate the first exception from a scheduler, event listener or deferred
+operation to its caller. Dispatch stops at the failing listener. A failed
+tick discards pending operations and clears change marks. Changes already
+applied, including the step and time counters, stay in the world. The
+default preserves error logging and continuation.
+
 When you need to wire multiple phases, extensions, or strict/debug tooling, reach for the fluent builder:
 
 ```js

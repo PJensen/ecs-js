@@ -19,6 +19,7 @@ export function makeScriptRouter(routes) {
                     if (typeof fn === 'function') {
                         try { fn(world, eid, payload, { rand: world.rand, emit: (e, p) => world.emit(e, p) }); }
                         catch (e) {
+                            if (world.failFast) throw e;
                             const msg = (e && e.stack) ? e.stack : String(e);
                             world.has(eid, ScriptMeta)
                                 ? world.set(eid, ScriptMeta, { lastError: msg })

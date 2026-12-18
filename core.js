@@ -190,6 +190,7 @@ export function defineTag(name) {
  *   invalidated on any structural change.
  */
 export class World {
+  /** @param {{ seed?: number, store?: string, strict?: boolean, debug?: boolean, failFast?: boolean, onTick?: (duration:number, world:World)=>void }} [opts] */
   constructor(opts = {}) {
     // scheduler
     this.scheduler = null;
@@ -222,6 +223,7 @@ export class World {
     // flags & timing
     this._inTick = false;
     this.strict = !!opts.strict;
+    this.failFast = opts.failFast === true;
     this._debug = !!opts.debug;
     this._strictHandler = null;
     this.time = 0;
@@ -239,7 +241,7 @@ export class World {
    * Similar to deserialize helpers, but available from the core API.
    * @param {object} json - A v1 snapshot ({@link import('./serialization.js').Snapshot}).
    * @param {Map<string, Component>|Record<string, Component>} registry
-   * @param {{ seed?: number, store?: string, skipUnknown?: boolean }} [opts]
+   * @param {{ seed?: number, store?: string, skipUnknown?: boolean, failFast?: boolean }} [opts]
    * @returns {World}
    */
   static fromSnapshot(json, registry, opts = {}) {
@@ -286,23 +288,28 @@ export class World {
     this.step++;
     this._inTick = true;
     const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    try { this.scheduler(this, dt); }
-    catch (e) { logError('[ecs] scheduler error', e); }
-
-    // Flush deferred ops produced by the scheduler. Commands enqueued by
-    // command callbacks stay in the world's queue for the next tick.
-    if (this._cmd.length) {
-      const cmds = this._cmd;
-      this._cmd = [];
-      const prev = this._inTick; this._inTick = false;
+    try {
       try {
-        for (let i = 0; i < cmds.length; i++) this._applyOp(cmds[i]);
-      } finally { this._inTick = prev; }
-    }
+        this.scheduler(this, dt);
+      } catch (error) {
+        if (this.failFast) throw error;
+        logError('[ecs] scheduler error', error);
+      }
 
-    // Clear change marks
-    this._changed.clear();
-    this._inTick = false;
+      // Commands enqueued during a successful flush run on the next tick.
+      this._inTick = false;
+      if (this._cmd.length) {
+        const cmds = this._cmd;
+        this._cmd = [];
+        for (let i = 0; i < cmds.length; i++) this._applyOp(cmds[i]);
+      }
+    } catch (error) {
+      this._cmd.length = 0;
+      throw error;
+    } finally {
+      this._changed.clear();
+      this._inTick = false;
+    }
 
     const took = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
     if (typeof this.onTick === 'function') {
@@ -864,7 +871,10 @@ export class World {
     let n = 0;
     for (const f of set) {
       try { f(payload, this); n++; }
-      catch (e) { logError('event error', e); }
+      catch (error) {
+        if (this.failFast) throw error;
+        logError('event error', error);
+      }
     }
     return n;
   }
@@ -909,6 +919,7 @@ export class World {
         if (deferred) return 'defer';
         if (res === 'ignore' || res === false) return 'ignore';
       } catch (handlerErr) {
+        if (this.failFast) throw handlerErr;
         logError('[ecs] strict handler error', handlerErr);
       }
     }
@@ -923,7 +934,10 @@ export class World {
       if (t === 'remove')  return this.remove(op[1], op[2]);
       if (t === 'set')     return this.set(op[1], op[2], op[3]);
       if (t === 'mutate')  return this.mutate(op[1], op[2], op[3]);
-    } catch (e) { logError('applyOp error', e); }
+    } catch (error) {
+      if (this.failFast) throw error;
+      logError('applyOp error', error);
+    }
   }
 
   /** ===== Diagnostics ===== */

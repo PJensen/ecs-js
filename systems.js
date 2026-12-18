@@ -81,7 +81,10 @@ export function runSystems(phase, world, dt) {
   for (let i = 0; i < list.length; i++) {
     const fn = list[i];
     try { fn(world, dt); }
-    catch (e) { logError(`[systems] error in phase "${phase}"`, e); }
+    catch (error) {
+      if (world?.failFast) throw error;
+      logError(`[systems] error in phase "${phase}"`, error);
+    }
   }
 }
 
